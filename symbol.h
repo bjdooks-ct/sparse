@@ -85,6 +85,7 @@ enum keyword {
 	// KW_UNUSED	= 1 << 8.
 	KW_EXACT	= 1 << 9,
 	KW_FORMAT	= 1 << 10,
+	KW_FORMAT_EXTENDED = 1 << 11,
 };
 
 struct context {
@@ -101,6 +102,14 @@ struct attr_format {
 	unsigned short first;	/* where first variadic argument is */
 };
 
+struct attr_format_ext_type;
+
+struct attr_format_ext {
+	unsigned short index;	/* index in argument list for format string */
+	unsigned short first;	/* where first variadic argument is */
+	struct attr_format_ext_type *types;
+};
+
 struct ctype {
 	struct symbol *base_type;
 	unsigned long modifiers;
@@ -108,6 +117,7 @@ struct ctype {
 	struct context_list *contexts;
 	struct ident *as;
 	struct attr_format format;
+	struct attr_format_ext format_ext;
 };
 
 struct decl_state {
@@ -121,6 +131,13 @@ struct decl_state {
 	unsigned char autotype;
 	unsigned char forced;
 	unsigned char packed;
+};
+
+struct attr_format_ext_type {
+	struct attr_format_ext_type *next;
+
+	struct expression *spec;
+	struct symbol *sym;
 };
 
 struct pseudo;
