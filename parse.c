@@ -86,7 +86,7 @@ static attr_t
 	attribute_cleanup,
 	attribute_designated_init,
 	attribute_transparent_union, ignore_attribute,
-	attribute_mode, attribute_force, attribute_format;
+	attribute_mode, attribute_force, attribute_format, attribute_format_extend;
 
 typedef struct symbol *to_mode_t(struct symbol *);
 
@@ -392,6 +392,10 @@ static struct symbol_op attr_format_op = {
 	.attribute = attribute_format,
 };
 
+static struct symbol_op attr_format_extend_op = {
+	.attribute = attribute_format_extend,
+};
+
 static struct symbol_op address_space_op = {
 	.attribute = attribute_address_space,
 };
@@ -578,6 +582,7 @@ static struct init_keyword {
 	A("const",		&attr_fun_op,		.mods = MOD_PURE),
 	D("gnu_inline",		&attr_fun_op,		.mods = MOD_GNU_INLINE),
 	D("format",		&attr_format_op),
+	D("format_extend",	&attr_format_extend_op),
 	D("printf",		&attr_printf_op),
 	D("scanf",		&attr_scanf_op),
 
@@ -1291,6 +1296,80 @@ static struct token *attribute_format(struct token *token, struct symbol *attr, 
 	} else {
 		ctx->ctype.format.index = at;
 		ctx->ctype.format.first = start;
+	}
+
+	return token;
+}
+
+static struct token *declaration_specifiers(struct token *token, struct decl_state *ctx);
+static struct token *parameter_declaration(struct token *token, struct symbol *sym);
+static unsigned long decl_modifiers(struct decl_state *ctx);
+static struct token *attribute_format_extend(struct token *token,
+					     struct symbol *attr,
+					     struct decl_state *ctx)
+{
+	struct expression *args[2];
+	//struct symbol *fmt_sym = NULL;
+	struct attr_format_ext_type *types = NULL;
+	long long start, at;
+
+	/* expecting format_extend(start, va_args position,list-of-types) */
+
+	token = expect(token, '(', "after format_extend attribute");
+	// todo - check we got this?
+
+	token = conditional_expression(token, &args[0]);
+	token = expect(token, ',', "format attribute type position");
+	token = conditional_expression(token, &args[1]);
+
+	while (!match_op(token, ')')) {
+		struct expression *spec;
+		struct symbol *sym;
+
+		token = token->next;
+		token = conditional_expression(token, &spec);
+		token = expect(token, ',', "format_extend type specifier");
+
+		sym = alloc_symbol(token->pos, SYM_NODE);
+		token = parameter_declaration(token, sym);
+
+		if (!spec) {
+			warning(token->pos, "format_extend no-type specified");
+		} else if (spec->type != EXPR_STRING) {
+			warning(token->pos, "format_extending expecting string");
+		} else {
+			struct attr_format_ext_type *newtype;
+
+			newtype = calloc(1, sizeof(struct attr_format_ext_type));
+			newtype->spec = spec;
+			newtype->sym = sym;
+			newtype->next = types;
+			types = newtype;
+
+			if (true) {
+				printf("got new format for '%s' type %s\n",
+				       spec->string->data, show_typename(sym));
+			}
+		}
+	}
+	token = expect(token, ')', "format_extend end");
+
+	if (!args[0] || !args[1]) {
+		warning(token->pos, "incorrect format_extend attribute");
+		return token;
+	}
+	
+	start = get_expression_value(args[1]);
+	at = get_expression_value(args[0]);
+
+	if (start == 0) {
+		/* nothing to do here, is va_list function */
+	} else if (start < at) {
+		warning(token->pos, "format cannot be after va_args");
+	} else {
+		ctx->ctype.format_ext.index = at;
+		ctx->ctype.format_ext.first = start;
+		ctx->ctype.format_ext.types = types;
 	}
 
 	return token;
@@ -3088,6 +3167,7 @@ struct token *external_declaration(struct token *token, struct symbol_list **lis
 			decl->ctype.modifiers |= MOD_EXTERN;
 
 		base_type->ctype.format = decl->ctype.format;
+		base_type->ctype.format_ext = decl->ctype.format_ext;
 	} else if (base_type == &void_ctype && !(decl->ctype.modifiers & MOD_EXTERN)) {
 		sparse_error(token->pos, "void declaration");
 	}
