@@ -56,6 +56,7 @@ struct format_type {
 
 struct format_state {
 	struct expression	*expr;
+	struct attr_format_ext_type *ext_types;
 	unsigned int		first;
 	unsigned int		fmt_index;
 	unsigned int		arg_index;
@@ -93,6 +94,39 @@ static struct expression *get_nth_expression(struct expression_list *args, int n
 	return ptr_list_nth_entry((struct ptr_list *)args, nr);
 }
 
+static bool match_spec(struct expression *expr, const char *msg, const char **msgout)
+{
+	const char *str = expr->string->data;
+	size_t strl = strlen(str);
+
+	if (strncmp(str, msg, strl) == 0) {
+		*msgout = msg + strl;
+		return true;
+	}
+
+	return false;
+}
+
+static struct format_type *parse_printf_extended_type(struct attr_format_ext_type *ext_types,
+						      struct format_type *type,
+						      const char *msg,
+						      const char **msgout)
+{
+	while (ext_types != NULL) {
+		if (match_spec(ext_types->spec, msg, msgout)) {
+
+			type->data = ext_types->sym;
+			type->test = printf_fmt_type;
+			return type;
+		}
+
+		ext_types = ext_types->next;
+	}
+
+	return NULL;
+}
+
+// msgout is end of parsed format msg
 static struct format_type *parse_printf_get_fmt(struct format_type *type,
 						const char *msg,
 						const char **msgout)
@@ -320,7 +354,7 @@ static int parse_format_printf(const char **fmtstring,
 	struct symbol *ctype, *target = NULL;
 	const char *typediff = "different types";
 	struct format_type ftype;	/* temp storage for format info */
-	struct format_type *type;	/* type found from the parse */
+	struct format_type *type = NULL; /* type found from the parse */
 	struct expression *expr;
 	const char *fmt = *fmtstring;	/* pointer to parse position */
 	const char *fmtpost = NULL;	/* moved to end of the parsed format */
@@ -369,7 +403,9 @@ static int parse_format_printf(const char **fmtstring,
 			error++;
 	}
 
-	type = parse_printf_get_fmt(&ftype, fmt, &fmtpost);
+	type = parse_printf_extended_type(state->ext_types, &ftype, fmt, &fmtpost);
+	if (!type)
+		type = parse_printf_get_fmt(&ftype, fmt, &fmtpost);
 	if (!type) {
 		/* try and find the end of this format string by looking for a space*/
 		fmtpost = *fmtstring;
@@ -436,6 +472,7 @@ void verify_format_attribute(struct symbol *fn, struct expression_list *args)
 	state.expr = expr;
 	state.first = fn->ctype.format.first;
 	state.arg_index = fn->ctype.format.first;
+	state.ext_types = fn->ctype.format_ext.types;
 
 	if (!fmt_string) {
 		warning(expr->pos, "not a format string?");
