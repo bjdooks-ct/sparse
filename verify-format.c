@@ -415,10 +415,8 @@ static int parse_format_printf(const char **fmtstring,
 	if (!type)
 		type = parse_printf_get_fmt(&ftype, fmt, &fmtpost);
 	if (!type) {
-		/* try and find the end of this format string by looking for a space*/
+		/* assume it's a single character we just don't know about */
 		fmtpost = *fmtstring;
-		while (is_format_char(*fmtpost))
-			fmtpost++;
 		warning(state->expr->pos, "cannot evaluate type '%.*s'",
 			(int)(fmtpost - *fmtstring), *fmtstring);
 		*fmtstring += 1;
