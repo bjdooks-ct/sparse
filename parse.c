@@ -1346,7 +1346,7 @@ static struct token *attribute_format_extend(struct token *token,
 			newtype->next = types;
 			types = newtype;
 
-			if (true) {
+			if (false) {
 				printf("got new format for '%s' type %s\n",
 				       spec->string->data, show_typename(sym));
 			}
