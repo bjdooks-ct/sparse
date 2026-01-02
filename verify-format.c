@@ -237,6 +237,7 @@ retry:
 			type->data = intmax_ctype;
 			break;
 		}
+		break;
 	case 'L':
 		szmod = 1;
 		goto retry;
@@ -416,7 +417,7 @@ static int parse_format_printf(const char **fmtstring,
 		type = parse_printf_get_fmt(&ftype, fmt, &fmtpost);
 	if (!type) {
 		/* assume it's a single character we just don't know about */
-		fmtpost = *fmtstring;
+		fmtpost = *fmtstring + 2;
 		warning(state->expr->pos, "cannot evaluate type '%.*s'",
 			(int)(fmtpost - *fmtstring), *fmtstring);
 		*fmtstring += 1;
