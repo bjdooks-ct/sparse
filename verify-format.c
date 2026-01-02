@@ -340,6 +340,14 @@ static int parse_format_printf_argfield(const char **fmtptr,
 	return 0;
 }
 
+static bool is_format_char(char ch)
+{
+	if (isalpha(ch))
+		return true;
+
+	return false;
+}
+
 /*
  * printf format parsing code
  *
@@ -409,7 +417,7 @@ static int parse_format_printf(const char **fmtstring,
 	if (!type) {
 		/* try and find the end of this format string by looking for a space*/
 		fmtpost = *fmtstring;
-		while (*fmtpost > ' ')
+		while (is_format_char(*fmtpost))
 			fmtpost++;
 		warning(state->expr->pos, "cannot evaluate type '%.*s'",
 			(int)(fmtpost - *fmtstring), *fmtstring);
