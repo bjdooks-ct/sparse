@@ -439,7 +439,7 @@ static int parse_format_printf(const char **fmtstring,
 	ret = type->test(type, &expr, ctype, &target, &typediff);
 	if (!target)	/* shouldn't happen, but catch anyway */
 		return -1;
-	if (!ret)
+	if (ret)
 		return 0;
 
 	warning(expr->pos, "incorrect type in argument %d (%s)", pos, typediff);
