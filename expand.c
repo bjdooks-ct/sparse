@@ -1389,8 +1389,10 @@ static long long __get_expression_value(struct expression *expr, int strict)
 	}
 	expand_expression(expr);
 	if (expr->type != EXPR_VALUE) {
-		if (strict != 2)
+		if (strict != 2) {
+			show_expression(expr);
 			expression_error(expr, "bad constant expression");
+		}
 		return 0;
 	}
 	if ((strict == 1) && bad_integer_constant_expression(expr)) {
